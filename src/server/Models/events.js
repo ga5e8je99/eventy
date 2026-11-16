@@ -72,5 +72,8 @@ const eventSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports = mongoose.model("Event", eventSchema);
+module.exports =
+  (mongoose.models && mongoose.models.Event)
+    ? mongoose.models.Event
+    : mongoose.model("Event", eventSchema);
 

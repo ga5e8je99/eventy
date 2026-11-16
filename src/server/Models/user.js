@@ -85,4 +85,7 @@ userSchema.methods.removeInterestedEvent = function (eventId) {
   return this.save();
 };
 
-module.exports = mongoose.model("User", userSchema);
+module.exports =
+  (mongoose.models && mongoose.models.User)
+    ? mongoose.models.User
+    : mongoose.model("User", userSchema);

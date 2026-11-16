@@ -94,9 +94,16 @@ exports.signup = async (req, res) => {
 exports.verifyAccount = async (req, res) => {
   try {
     const { email, code } = req.body;
+    if (!email || !code) {
+      return res
+        .status(400)
+        .json({ error: "Email and verification code are required." });
+    }
+
+    const trimmedEmail = email.trim().toLowerCase();
     const user = await User.findOne({
-      email,
-      verificationCode: code.toString(),
+      email: { $regex: new RegExp(`^${trimmedEmail}$`, "i") },
+      verificationCode: code.toString().trim(),
     });
 
     if (!user) return res.status(400).json({ error: "Invalid code or email." });
@@ -107,7 +114,7 @@ exports.verifyAccount = async (req, res) => {
 
     const token = jwt.sign(
       { id: user._id, name: user.name },
-      "mysecretkey123",
+      process.env.SECRET_KEY || "mysecretkey123",
       {
         expiresIn: "7d",
       }
@@ -136,7 +143,10 @@ exports.resendVerificationEmail = async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ error: "Email is required" });
 
-    const user = await User.findOne({ email });
+    const trimmedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({
+      email: { $regex: new RegExp(`^${trimmedEmail}$`, "i") },
+    });
     if (!user) return res.status(404).json({ error: "User not found" });
 
     if (user.isVerified) {
@@ -171,7 +181,7 @@ exports.resendVerificationEmail = async (req, res) => {
     res.json({ message: "Verification email resent successfully." });
   } catch (error) {
     console.error("Resend verification email error:", error);
-    res.status(500).json({ error: "Server error." });
+    res.status(500).json({ error: error.message || "Server error." });
   }
 };
 

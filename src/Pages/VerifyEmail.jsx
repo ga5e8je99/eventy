@@ -9,28 +9,47 @@ import {
   Stack,
   TextField,
   Alert,
+  CircularProgress,
 } from "@mui/material";
 import { useParams } from "../lib/router-compat";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
 
 export default function VerifyEmail() {
   const { email } = useParams();
   const theme = useTheme();
-  const decodedEmail = email ? decodeURIComponent(email) : "";
+  const decodedEmail = email ? decodeURIComponent(email).trim().toLowerCase() : "";
   const apiURL = process.env.NEXT_PUBLIC_API_URL || "";
-  const { t } = useTranslation("verifyEmail");
+  const { t, i18n } = useTranslation("verifyEmail");
+  const isArabic = i18n.language === "ar";
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const inputRefs = useRef([]);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [openAlert, setOpenAlert] = useState(false);
+  const [alertInfo, setAlertInfo] = useState({ open: false, message: "", severity: "error" });
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    let timer;
+    if (cooldown > 0) {
+      timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  const showAlert = (message, severity = "error") => {
+    setAlertInfo({ open: true, message, severity });
+    setTimeout(() => {
+      setAlertInfo((prev) => ({ ...prev, open: false }));
+    }, 5000);
+  };
 
   // === Improved OTP Logic ===
   const handleOtpChange = (value, index) => {
-    const filtered = value.replace(/[^0-9]/g, ""); 
+    const filtered = value.replace(/[^0-9]/g, "");
 
     // منع الإدخال بدون ملء السابق
     if (index > 0 && otp[index - 1] === "") return;
@@ -38,7 +57,6 @@ export default function VerifyEmail() {
     const newOtp = [...otp];
     newOtp[index] = filtered;
     setOtp(newOtp);
-
 
     if (filtered && index < otp.length - 1) {
       inputRefs.current[index + 1]?.focus();
@@ -59,31 +77,75 @@ export default function VerifyEmail() {
   };
 
   const handleVerify = async () => {
-    const enteredOtp = otp.join("");
+    const enteredOtp = otp.join("").trim();
+    if (enteredOtp.length < 6) {
+      showAlert(
+        isArabic ? "برجاء إدخال الـ 6 أرقام الخاصة بكود التفعيل" : "Please enter the 6-digit verification code"
+      );
+      return;
+    }
+
+    setIsVerifying(true);
     try {
       const response = await axios.post(`${apiURL}/eventy/users/verify`, {
         email: decodedEmail,
         code: enteredOtp,
       });
+
+      showAlert(
+        isArabic ? "تم تفعيل الحساب بنجاح! يتم التحويل..." : "Account verified successfully! Redirecting...",
+        "success"
+      );
+
       localStorage.setItem("email", JSON.stringify(response.data.user.email));
       localStorage.setItem("token", response.data.token);
-      window.location.href = "/";
+
+      setTimeout(() => {
+        window.location.href = "/";
+      }, 1200);
     } catch (error) {
-      setErrorMessage(error.response?.data?.message);
-      setOpenAlert(true);
-      setTimeout(() => setOpenAlert(false), 5000);
+      const msg =
+        error.response?.data?.error ||
+        error.response?.data?.message ||
+        error.message ||
+        (isArabic ? "فشل التحقق من الكود، يرجى المحاولة مرة أخرى" : "Verification failed, please try again");
+      showAlert(msg, "error");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
   const handleResend = async () => {
+    if (cooldown > 0 || isResending) return;
+
+    if (!decodedEmail) {
+      showAlert(isArabic ? "البريد الإلكتروني غير متوفر" : "Email address is missing");
+      return;
+    }
+
+    setIsResending(true);
     try {
       const response = await axios.post(`${apiURL}/eventy/users/resend-verification`, {
         email: decodedEmail,
       });
 
-      console.log("Verification code resent:", response.data);
+      showAlert(
+        response.data?.message ||
+          (isArabic
+            ? "تمت إعادة إرسال كود التفعيل إلى بريدك الإلكتروني"
+            : "Verification code resent to your email"),
+        "success"
+      );
+      setCooldown(60); // 60s cooldown
     } catch (error) {
-      console.error("Error resending verification code:", error);
+      const msg =
+        error.response?.data?.error ||
+        error.response?.data?.message ||
+        error.message ||
+        (isArabic ? "فشل إعادة إرسال الكود" : "Failed to resend code");
+      showAlert(msg, "error");
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -96,9 +158,11 @@ export default function VerifyEmail() {
         alignItems: "center",
         background: `linear-gradient(
           180deg,
-          ${theme.palette.mode === "dark"
-                    ? theme.palette.primary.light
-                    : theme.palette.primary.main} 0%,
+          ${
+            theme.palette.mode === "dark"
+              ? theme.palette.primary.light
+              : theme.palette.primary.main
+          } 0%,
           ${theme.palette.primary.light} 30%,
           ${theme.palette.mode === "light" ? "#f9f9f9" : "#121212"} 100%
         )`,
@@ -118,23 +182,34 @@ export default function VerifyEmail() {
         }}
       >
         <Typography variant="h4" fontWeight={800} mb={2} letterSpacing={1}>
-          {t("verifyEmailTitle")}
+          {t("title")}
         </Typography>
 
-        <Typography variant="body1" sx={{ opacity: 0.8, mb: 1 }}>
-          {t("verifyEmailDesc")}
+        <Typography variant="body1" color="text.secondary" mb={4}>
+          {t("description")}
         </Typography>
 
-        <Typography variant="body1" fontWeight="bold" sx={{ mb: 3 }}>
-          {decodedEmail}
-        </Typography>
+        {decodedEmail && (
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: 600,
+              color: theme.palette.primary.main,
+              mb: 3,
+              direction: "ltr",
+            }}
+          >
+            {decodedEmail}
+          </Typography>
+        )}
 
-        <Typography variant="body2" sx={{ opacity: 0.7, mb: 3 }}>
-          {t("enterCodeDesc")}
-        </Typography>
-
-        {/* OTP Fields */}
-        <Stack direction="row" spacing={2} justifyContent="center" mb={2}>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          justifyContent="center"
+          mb={4}
+          sx={{ direction: "ltr" }}
+        >
           {otp.map((digit, index) => (
             <TextField
               key={`otp-${index}`}
@@ -161,36 +236,57 @@ export default function VerifyEmail() {
         <Button
           variant="contained"
           fullWidth
+          disabled={isVerifying}
           sx={{ mt: 2, py: 1.2, fontWeight: 700, borderRadius: "12px" }}
-          endIcon={<CheckCircleIcon />}
+          endIcon={isVerifying ? <CircularProgress size={20} color="inherit" /> : <CheckCircleIcon />}
           onClick={handleVerify}
         >
-          {t("verifyButton")}
+          {isVerifying
+            ? isArabic
+              ? "جاري التحقق..."
+              : "Verifying..."
+            : t("verifyButton")}
         </Button>
 
         <Typography variant="body2" mt={3}>
           {t("didntReceiveCode")}{" "}
           <span
-            style={{ textDecoration: "underline", cursor: "pointer" }}
-            onClick={handleResend}
+            style={{
+              textDecoration: cooldown > 0 ? "none" : "underline",
+              cursor: cooldown > 0 || isResending ? "not-allowed" : "pointer",
+              color: cooldown > 0 ? "#888" : theme.palette.primary.main,
+              fontWeight: 600,
+            }}
+            onClick={cooldown > 0 || isResending ? undefined : handleResend}
           >
-            {t("resendLink")}
+            {isResending
+              ? isArabic
+                ? "جاري الإرسال..."
+                : "Sending..."
+              : cooldown > 0
+              ? `${t("resendLink")} (${cooldown}s)`
+              : t("resendLink")}
           </span>
         </Typography>
       </Container>
 
-      <Alert
-        severity="error"
-        sx={{
-          position: "absolute",
-          top: "10px",
-          left: "50%",
-          transform: "translateX(-50%)",
-          display: openAlert ? "flex" : "none",
-        }}
-      >
-        {errorMessage}
-      </Alert>
+      {alertInfo.open && (
+        <Alert
+          severity={alertInfo.severity}
+          sx={{
+            position: "fixed",
+            top: "20px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 9999,
+            boxShadow: 3,
+            minWidth: "300px",
+          }}
+          onClose={() => setAlertInfo((prev) => ({ ...prev, open: false }))}
+        >
+          {alertInfo.message}
+        </Alert>
+      )}
     </Box>
   );
 }

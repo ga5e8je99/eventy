@@ -6,7 +6,10 @@ const contactSchema = new mongoose.Schema({
   email: String,
   message: String,
   adminReply: String,
-  repliedAt: Date
+  repliedAt: Date,
 });
 
-module.exports = mongoose.model("Contact", contactSchema);
+module.exports =
+  (mongoose.models && mongoose.models.Contact)
+    ? mongoose.models.Contact
+    : mongoose.model("Contact", contactSchema);
