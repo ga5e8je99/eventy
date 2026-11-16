@@ -6,6 +6,28 @@ if (!cached) {
   cached = global.mongoose = { conn: null, promise: null, memoryServer: null };
 }
 
+async function seedDefaultUser() {
+  try {
+    const User = require("./Models/user");
+    const testEmail = "test@eventy.com";
+    const existing = await User.findOne({ email: testEmail });
+    if (!existing) {
+      const testUser = new User({
+        name: "Test User",
+        email: testEmail,
+        phone: "01012345678",
+        password: "Password123",
+        isVerified: true,
+        role: "admin",
+      });
+      await testUser.save();
+      console.log("👤 Default test user seeded: test@eventy.com / Password123");
+    }
+  } catch (err) {
+    console.error("Error seeding default user:", err.message);
+  }
+}
+
 async function getMongoURI() {
   // 1. If explicit env variable is set, use it
   if (process.env.MONGODB_URI) {
@@ -70,6 +92,7 @@ async function connectDB() {
 
   try {
     cached.conn = await cached.promise;
+    await seedDefaultUser();
   } catch (e) {
     cached.promise = null;
     throw e;

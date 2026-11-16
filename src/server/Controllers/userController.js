@@ -189,27 +189,24 @@ exports.resendVerificationEmail = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    console.log("Login attempt:", { email, password });
+    console.log("Login attempt:", { email });
 
     if (!email || !password) {
-      console.log("Missing email or password");
       return res.status(400).json({ error: "Email and password required." });
     }
 
-    const user = await User.findOne({ email });
+    const trimmedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({
+      email: { $regex: new RegExp(`^${trimmedEmail}$`, "i") },
+    });
     if (!user) {
-      console.log("User not found:", email);
+      console.log("User not found:", trimmedEmail);
       return res.status(400).json({ error: "Invalid credentials" });
     }
 
-    console.log("User found:", {
-      email: user.email,
-      isVerified: user.isVerified,
-    });
-
     // Verify if account is verified
     if (!user.isVerified) {
-      console.log("Account not verified:", email);
+      console.log("Account not verified:", trimmedEmail);
       return res
         .status(400)
         .json({ error: "Account not verified. Please verify first." });
@@ -217,18 +214,20 @@ exports.login = async (req, res) => {
 
     // Use the comparePassword method from the model
     const match = await user.comparePassword(password);
-    console.log("Password match result:", match);
-
     if (!match) {
-      console.log("Password mismatch for user:", email);
+      console.log("Password mismatch for user:", trimmedEmail);
       return res.status(400).json({ error: "Invalid credentials" });
     }
 
-    const token = jwt.sign({ id: user._id , name:user.name}, "mysecretkey123", {
-      expiresIn: "7d",
-    });
+    const token = jwt.sign(
+      { id: user._id, name: user.name },
+      process.env.SECRET_KEY || "mysecretkey123",
+      {
+        expiresIn: "7d",
+      }
+    );
 
-    console.log("Login successful for user:", email);
+    console.log("Login successful for user:", trimmedEmail);
     res.json({ token, user });
   } catch (error) {
     console.error("Login error:", error);
