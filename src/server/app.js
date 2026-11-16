@@ -13,7 +13,11 @@ app.use(async (req, res, next) => {
     next();
   } catch (err) {
     console.error("DB connection error:", err);
-    res.status(500).json({ error: "Database connection failed" });
+    res.status(500).json({
+      error:
+        "فشل الاتصال بقاعدة البيانات (MongoDB). تأكد من صحة MONGODB_URI في .env.local أو تشغيل الـ Cluster على MongoDB Atlas.",
+      details: err.message,
+    });
   }
 });
 
