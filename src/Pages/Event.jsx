@@ -88,23 +88,24 @@ export default function Event() {
   const [selectedTierId, setSelectedTierId] = useState(null);
 
   useEffect(() => {
+    if (!token || !id) return;
     const fetchJoinedEvents = async () => {
       try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const res = await axios.get(
-          "http://localhost:3000/eventy/events/joined/events",
+          `${apiUrl}/eventy/events/joined/events`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }
         );
-        console.log("Fetched joined events:", res.data);
-        res.data.forEach((event) => {
-          if (event._id === id) {
+        if (Array.isArray(res.data)) {
+          const isJoined = res.data.some((event) => event._id === id);
+          if (isJoined) {
             setDisabled(true);
           }
-        });
-        console.log("Joined events:", res.data);
+        }
       } catch (err) {
         console.error("Error fetching joined events:", err);
       }

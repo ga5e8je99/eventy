@@ -3,6 +3,8 @@
 import { useState , useRef, useContext } from "react";
 import dynamic from "next/dynamic";
 import axios from "axios";
+import { useNavigate } from "../lib/router-compat";
+import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
 import Typography from "@mui/material/Typography";
@@ -31,41 +33,53 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import ImageIcon from "@mui/icons-material/Image";
 const Location = dynamic(() => import("../Components/Location"), { ssr: false });
 import { LocationContext } from "../Contexts/LocationContect";
+
 export default function CreateSteps() {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [responseData, setResponseData] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [open, setOpen] = useState(false);
   const locationContext = useContext(LocationContext) || {};
-  const location = locationContext.location ;
+  const location = locationContext.location || {};
+
   const [dataForm, setDataForm] = useState({
     name: "",
     description: "",
     category: "",
     customCategory: "",
-    type: "",
-    isRecurring: "",
+    type: "Offline",
+    isRecurring: "Not Annual",
     startDate: "",
     endDate: "",
     startTime: "",
     endTime: "",
     location: {
-      address: location.address || "",
-      latitude: location.latitude || "",
-      longitude: location.longitude || "",
+      address: location.address || "Cairo, Egypt",
+      latitude: location.latitude || 30.0444,
+      longitude: location.longitude || 31.2357,
+      city: location.governorate || "Cairo",
+      country: "Egypt",
     },
-    city: location.governorate || "",
+    city: location.governorate || "Cairo",
     coverImage: "",
     images: [],
-    ticketPrice: null,
-    ticketTiers: [{ tierName: "", price: null }],
-    capacity: null,
+    ticketPrice: 0,
+    ticketTiers: [{ tierName: "General Admission", price: 0 }],
+    capacity: 100,
     isPublic: true,
     hostCompany: "",
   });
 
-  const steps = ["", "", "", "", ""];
+  const steps = [
+    i18n.language === "ar" ? "المعلومات الأساسية" : "Basic Information",
+    i18n.language === "ar" ? "الصور والغلاف" : "Images & Media",
+    i18n.language === "ar" ? "الموقع والمواعيد" : "Location & Timing",
+    i18n.language === "ar" ? "التذاكر والأسعار" : "Tickets & Pricing",
+    i18n.language === "ar" ? "مراجعة وتأكيد" : "Review & Publish",
+  ];
   const fileUploadStyles = {
     uploadArea: {
       border: "2px dashed #ccc",
@@ -151,10 +165,76 @@ export default function CreateSteps() {
   };
 
   const handleNext = () => {
+    // Step 0 validation
+    if (activeStep === 0) {
+      if (!dataForm.name.trim() || !dataForm.description.trim() || !dataForm.category || !dataForm.type) {
+        setErrorMsg(
+          i18n.language === "ar"
+            ? "يرجى ملء جميع الحقول المطلوبة (اسم الفعالية، الوصف، الفئة، والنوع)"
+            : "Please fill all required fields (Name, Description, Category, Type)"
+        );
+        setOpen(true);
+        return;
+      }
+    }
+
+    // Step 1: Default cover image if none uploaded
+    if (activeStep === 1) {
+      if (!dataForm.coverImage) {
+        setDataForm((prev) => ({
+          ...prev,
+          coverImage:
+            "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&q=80",
+        }));
+      }
+    }
+
+    // Step 2: Timing and location
+    if (activeStep === 2) {
+      if (!dataForm.startDate || !dataForm.endDate || !dataForm.startTime || !dataForm.endTime) {
+        setErrorMsg(
+          i18n.language === "ar"
+            ? "يرجى تحديد تواريخ وأوقات الفعالية كاملة"
+            : "Please fill all event dates and times"
+        );
+        setOpen(true);
+        return;
+      }
+      if (!dataForm.location?.address) {
+        setDataForm((prev) => ({
+          ...prev,
+          location: {
+            address: prev.location?.address || "Cairo, Egypt",
+            latitude: Number(prev.location?.latitude) || 30.0444,
+            longitude: Number(prev.location?.longitude) || 31.2357,
+            city: prev.city || "Cairo",
+            country: "Egypt",
+          },
+        }));
+      }
+    }
+
+    // Step 3: Capacity
+    if (activeStep === 3) {
+      if (!dataForm.capacity || dataForm.capacity < 1) {
+        setErrorMsg(
+          i18n.language === "ar"
+            ? "يرجى تحديد سعة الحضور (شخص واحد على الأقل)"
+            : "Please set event capacity (at least 1)"
+        );
+        setOpen(true);
+        return;
+      }
+      const firstPrice = Number(dataForm.ticketTiers?.[0]?.price) || 0;
+      setDataForm((prev) => ({ ...prev, ticketPrice: firstPrice }));
+    }
+
+    setErrorMsg("");
     setActiveStep((prevStep) => prevStep + 1);
   };
 
   const handleBack = () => {
+    setErrorMsg("");
     setActiveStep((prevStep) => prevStep - 1);
   };
 
@@ -168,20 +248,63 @@ export default function CreateSteps() {
       const url = `${apiBase}/eventy/events`;
       const token = localStorage.getItem("token") || "";
 
-      const res = await axios.post(url, dataForm, {
+      if (!token) {
+        setErrorMsg(
+          i18n.language === "ar"
+            ? "يرجى تسجيل الدخول أولاً لإنشاء الفعالية"
+            : "Please login first to create an event"
+        );
+        setOpen(true);
+        setLoading(false);
+        return;
+      }
+
+      // Ensure location has non-empty valid coordinates
+      const payload = {
+        ...dataForm,
+        capacity: Number(dataForm.capacity) || 50,
+        ticketPrice: Number(dataForm.ticketTiers?.[0]?.price) || 0,
+        coverImage:
+          dataForm.coverImage ||
+          "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&q=80",
+        location: {
+          address: dataForm.location?.address || "Cairo, Egypt",
+          latitude: Number(dataForm.location?.latitude) || 30.0444,
+          longitude: Number(dataForm.location?.longitude) || 31.2357,
+          city: dataForm.city || "Cairo",
+          country: "Egypt",
+        },
+      };
+
+      const res = await axios.post(url, payload, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
       });
 
-      setResponseData(res.data.message || "Event created successfully!");
-      
+      const successText =
+        i18n.language === "ar"
+          ? "تم إنشاء الفعالية بنجاح!"
+          : "Event created successfully!";
+      setResponseData(successText);
       setOpen(true);
-      setActiveStep(0); // Reset to first step after success
+
+      const createdId = res.data.event?._id;
+      setTimeout(() => {
+        if (createdId) {
+          navigate(`/event/${createdId}`);
+        } else {
+          navigate("/profile");
+        }
+      }, 1500);
     } catch (err) {
       console.error("Create event error:", err?.response || err.message || err);
-      const serverMsg = err?.response?.data || err?.message || "Request failed";
+      const serverMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "Request failed";
       setErrorMsg(
         typeof serverMsg === "string" ? serverMsg : JSON.stringify(serverMsg)
       );
@@ -333,10 +456,11 @@ export default function CreateSteps() {
                       onChange={(e) => {
                         const file = e.target.files[0];
                         if (file) {
-                          // For production, you would upload to a server
-                          // For demo, we'll create a local URL
-                          const imageUrl = URL.createObjectURL(file);
-                          handleInputChange("coverImage", imageUrl);
+                          const reader = new FileReader();
+                          reader.onloadend = () => {
+                            handleInputChange("coverImage", reader.result);
+                          };
+                          reader.readAsDataURL(file);
                         }
                       }}
                     />
@@ -372,8 +496,16 @@ export default function CreateSteps() {
                     style={{ display: "none" }}
                     onChange={(e) => {
                       const files = Array.from(e.target.files);
-                      const newImageUrls = files.map(file => URL.createObjectURL(file));
-                      handleInputChange("images", [...dataForm.images, ...newImageUrls]);
+                      files.forEach((file) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setDataForm((prev) => ({
+                            ...prev,
+                            images: [...prev.images, reader.result],
+                          }));
+                        };
+                        reader.readAsDataURL(file);
+                      });
                     }}
                   />
                 </Box>
@@ -473,7 +605,21 @@ export default function CreateSteps() {
             <Grid container spacing={2}>
               
               <Grid item xs={12} md={6}>
-                <Location/>
+                <Location
+                  onChange={(loc) => {
+                    setDataForm((prev) => ({
+                      ...prev,
+                      location: {
+                        address: loc.address || prev.location?.address || "Cairo, Egypt",
+                        latitude: Number(loc.latitude) || 30.0444,
+                        longitude: Number(loc.longitude) || 31.2357,
+                        city: loc.city || loc.governorate || "Cairo",
+                        country: loc.country || "Egypt",
+                      },
+                      city: loc.city || loc.governorate || "Cairo",
+                    }));
+                  }}
+                />
               </Grid>
               <Grid item xs={12} md={6}>
                 <TextField

@@ -53,9 +53,18 @@ export default function NavBar({ active }) {
   const [token, setToken] = useState(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("token"));
-    }
+    const syncToken = () => {
+      if (typeof window !== "undefined") {
+        setToken(localStorage.getItem("token"));
+      }
+    };
+    syncToken();
+    window.addEventListener("auth-change", syncToken);
+    window.addEventListener("storage", syncToken);
+    return () => {
+      window.removeEventListener("auth-change", syncToken);
+      window.removeEventListener("storage", syncToken);
+    };
   }, []);
   const openMenu = Boolean(anchorEl);
   const logo = i18n.language === "en" ? LogoEn : LogoAr;
@@ -88,18 +97,21 @@ export default function NavBar({ active }) {
 
   // Logout function
   const logout = async () => {
-    if (!token) return;
     try {
-      await axios.post(
-        `${apiURL}/eventy/users/logout`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      if (token) {
+        await axios.post(
+          `${apiURL}/eventy/users/logout`,
+          {},
+          { headers: { Authorization: `Bearer ${token}` } }
+        ).catch(() => {});
+      }
+    } finally {
       localStorage.removeItem("token");
+      setToken(null);
       setUserData(null);
+      handleMenuClose();
+      window.dispatchEvent(new Event("auth-change"));
       navigate("/login");
-    } catch (error) {
-      console.error("Logout failed:", error);
     }
   };
 

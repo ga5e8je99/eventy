@@ -15,7 +15,7 @@ import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import { useTranslation } from "react-i18next";
-import { Link } from "../lib/router-compat";
+import { Link, useNavigate } from "../lib/router-compat";
 
 export default function ItemsCard({
   image,
@@ -30,6 +30,7 @@ export default function ItemsCard({
   id,
 }) {
   const theme = useTheme();
+  const navigate = useNavigate();
   const [token, setToken] = React.useState(null);
   React.useEffect(() => {
     if (typeof window !== "undefined") {
@@ -38,6 +39,19 @@ export default function ItemsCard({
   }, []);
   const [alert, setAlert] = React.useState(false);
   const { i18n } = useTranslation();
+
+  const handleJoinClick = () => {
+    if (!token) {
+      setAlert(true);
+      setTimeout(() => setAlert(false), 2500);
+      return;
+    }
+    if (id) {
+      navigate(`/event/${id}`);
+    } else {
+      navigate("/search");
+    }
+  };
 
   return (
     <Card
@@ -162,15 +176,13 @@ export default function ItemsCard({
               color: "#ffffffff",
               fontWeight: 700,
               "&:hover": { bgcolor: theme.palette.primary.dark },
-              opacity: !token ? 0.6 : 1,
-              cursor: !token ? "not-allowed" : "pointer",
+              opacity: !token ? 0.75 : 1,
               mr: i18n.language === "ar" ? 0 : "15px !important",
               ml: i18n.language === "ar" ? "15px !important" : 0,
             }}
-            
             onMouseEnter={() => !token && setAlert(true)}
             onMouseLeave={() => setAlert(false)}
-            onClick={() => !token && setAlert(true)}
+            onClick={handleJoinClick}
           >
             {i18n.language === "ar" ? "اشترك دلوقتي " : "Join Now"}
           </Button>

@@ -1,8 +1,10 @@
 'use client';
 
 import NavBar from "../Components/NavBar";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
+import axios from "axios";
+import { useNavigate } from "../lib/router-compat";
 import { useTheme } from "@mui/material";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -316,10 +318,65 @@ export default function Home() {
       description: t("home.descriptionSlider3"),
     },
   ];
-  const [loading, setLoading] = React.useState(true);
-  setTimeout(() => {
-    setLoading(false);
-  }, 4000);
+
+  const navigate = useNavigate();
+  const [realEvents, setRealEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchEvents = async () => {
+      try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
+        const res = await axios.get(`${apiUrl}/eventy/events/provided/events`);
+        if (isMounted && Array.isArray(res.data) && res.data.length > 0) {
+          setRealEvents(res.data);
+        }
+      } catch (err) {
+        console.error("Error fetching home events:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+    fetchEvents();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const displayEvents =
+    realEvents.length > 0
+      ? realEvents.map((e) => ({
+          id: e._id,
+          image: e.coverImage || Image,
+          title: e.name,
+          description: e.description,
+          price:
+            e.ticketPrice === 0
+              ? i18n.language === "ar"
+                ? "مجاني"
+                : "Free"
+              : `${e.ticketPrice} EGP`,
+          location:
+            e.location?.city ||
+            e.location?.address?.split(",")[0] ||
+            (i18n.language === "ar" ? "مصر" : "Egypt"),
+          time: e.startTime && e.endTime ? `${e.startTime} - ${e.endTime}` : (e.startTime || "8:00 PM"),
+          date: e.startDate
+            ? new Date(e.startDate).toLocaleDateString(
+                i18n.language === "ar" ? "ar-EG" : "en-US",
+                { month: "short", day: "numeric" }
+              )
+            : (i18n.language === "ar" ? "قريباً" : "Upcoming"),
+          rating: e.averageRating || 4.8,
+          type: e.type || e.category || "Event",
+        }))
+      : eventCategories;
+
+  const topRatedEvents = [...displayEvents].sort(
+    (a, b) => (b.rating || 0) - (a.rating || 0)
+  );
+
   if (loading) {
     return <LoadingTimer />;
   } else {
@@ -411,6 +468,7 @@ export default function Home() {
                         size="large"
                         data-aos="zoom-in"
                         data-aos-delay="600"
+                        onClick={() => navigate("/search")}
                         sx={{
                           color: "white",
                           fontWeight: "600",
@@ -546,6 +604,9 @@ export default function Home() {
               <Button
                 key={`category-${type.name || index}`}
                 variant="outlined"
+                onClick={() =>
+                  navigate(`/search?category=${encodeURIComponent(type.name)}`)
+                }
                 sx={{
                   textTransform: "none",
                   px: 3,
@@ -617,9 +678,9 @@ export default function Home() {
                 swiperFavRef.current = swiper;
               }}
             >
-              {eventCategories.map((category, index) => (
+              {displayEvents.map((category, index) => (
                 <SwiperSlide
-                  key={`event-category-${category.title || index}`}
+                  key={`event-category-${category.id || category.title || index}`}
                   style={{
                     height: "auto",
                     display: "flex",
@@ -628,6 +689,7 @@ export default function Home() {
                   }}
                 >
                   <ItemsCard
+                    id={category.id}
                     image={category.image}
                     title={category.title}
                     description={category.description}
@@ -891,9 +953,9 @@ export default function Home() {
                 swiperTopRef.current = swiper;
               }}
             >
-              {eventCategories.map((category, index) => (
+              {topRatedEvents.map((category, index) => (
                 <SwiperSlide
-                  key={`top-category-${category.title || index}`}
+                  key={`top-category-${category.id || category.title || index}`}
                   style={{
                     height: "auto",
                     display: "flex",
@@ -902,6 +964,7 @@ export default function Home() {
                   }}
                 >
                   <ItemsCard
+                    id={category.id}
                     image={category.image}
                     title={category.title}
                     description={category.description}

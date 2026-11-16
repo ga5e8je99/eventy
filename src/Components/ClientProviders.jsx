@@ -48,24 +48,19 @@ export default function ClientProviders({ children }) {
 
   useEffect(() => {
     if (!mounted) return;
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setIsTokenValid(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    let isCurrent = true;
 
     const checkTokenValidity = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setIsTokenValid(false);
+        return;
+      }
+
       try {
         const response = await axios.post(
           `${API_URL}/eventy/users/check-token`,
-          { token },
-          { signal: controller.signal }
+          { token }
         );
-
-        if (!isCurrent) return;
 
         if (response.data.valid && !response.data.expired) {
           setIsTokenValid(true);
@@ -74,7 +69,6 @@ export default function ClientProviders({ children }) {
           localStorage.removeItem("token");
         }
       } catch (error) {
-        if (!isCurrent) return;
         setIsTokenValid(false);
         localStorage.removeItem("token");
       }
@@ -82,9 +76,12 @@ export default function ClientProviders({ children }) {
 
     checkTokenValidity();
 
+    window.addEventListener("auth-change", checkTokenValidity);
+    window.addEventListener("storage", checkTokenValidity);
+
     return () => {
-      isCurrent = false;
-      controller.abort();
+      window.removeEventListener("auth-change", checkTokenValidity);
+      window.removeEventListener("storage", checkTokenValidity);
     };
   }, [mounted]);
 

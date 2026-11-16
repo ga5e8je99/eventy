@@ -26,6 +26,17 @@ export default function Search() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const cat = urlParams.get("category");
+      const q = urlParams.get("query") || urlParams.get("q");
+      if (cat) setSearchQuery(cat);
+      else if (q) setSearchQuery(q);
+    }
+  }, []);
+
   React.useEffect(() => {
     const handler = setTimeout(() => setDebouncedSearchQuery(searchQuery), 300);
     return () => clearTimeout(handler);
@@ -164,7 +175,11 @@ export default function Search() {
               color: theme.palette.success.main,
             }}
           >
-            ${event.ticketPrice}
+            {event.ticketPrice === 0
+              ? i18n.language === "ar"
+                ? "مجاني"
+                : "Free"
+              : `${event.ticketPrice} EGP`}
           </Typography>
           <Typography variant="body2" color="text.secondary">
             {event.location?.address?.split(",")[0] || "Location not specified"}
@@ -416,7 +431,13 @@ export default function Search() {
                   image={event.coverImage || Image}
                   title={event.name}
                   description={event.description}
-                  price={`$${event.ticketPrice}`}
+                  price={
+                    event.ticketPrice === 0
+                      ? i18n.language === "ar"
+                        ? "مجاني"
+                        : "Free"
+                      : `${event.ticketPrice} EGP`
+                  }
                   date={
                     event.startDate
                       ? new Date(event.startDate).toLocaleDateString()

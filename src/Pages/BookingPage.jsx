@@ -51,7 +51,8 @@ export default function BookingPage() {
   const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const { eventId } = useParams();
+  const params = useParams();
+  const eventId = params?.id || params?.eventId || "";
   
   // State
   const [loading, setLoading] = useState(true);
@@ -189,105 +190,128 @@ export default function BookingPage() {
     try {
       setProcessing(true);
       setError(null);
-      
+
       const token = localStorage.getItem("token");
       if (!token) {
-        setError(i18n.language === "ar" 
-          ? "يرجى تسجيل الدخول أولاً" 
-          : "Please login first");
+        setError(
+          i18n.language === "ar"
+            ? "يرجى تسجيل الدخول أولاً"
+            : "Please login first"
+        );
         setProcessing(false);
         return;
       }
-  
+
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
-      
+
+      // Basic client-side validation before sending
+      if (!eventData?._id) {
+        throw new Error(
+          i18n.language === "ar"
+            ? "بيانات الفعالية غير متاحة"
+            : "Event data is missing"
+        );
+      }
+
+      // If free ticket ($0), join directly
+      if (!ticketTier?.price || ticketTier.price === 0) {
+        await axios.post(
+          `${apiUrl}/eventy/events/${eventData._id}/join`,
+          {},
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        setSuccess(true);
+        setProcessing(false);
+        return;
+      }
+
       // Prepare payment data
       const paymentData = {
         eventId: eventData._id,
         amount: ticketTier.price,
         paymentMethod: paymentMethod,
       };
-  
+
       // Add wallet number if payment method is wallet
       if (paymentMethod === "wallet") {
         if (!walletNumber || walletNumber.length !== 11) {
-          setError(i18n.language === "ar" 
-            ? "يرجى إدخال رقم محفظة صحيح (11 رقم)" 
-            : "Please enter a valid wallet number (11 digits)");
+          setError(
+            i18n.language === "ar"
+              ? "يرجى إدخال رقم محفظة صحيح (11 رقم)"
+              : "Please enter a valid wallet number (11 digits)"
+          );
           setProcessing(false);
           return;
         }
         paymentData.wallet_number = walletNumber;
-      }
-  
-      // Basic client-side validation before sending
-      if (!eventData?._id) {
-        throw new Error(i18n.language === "ar" ? "بيانات الفعالية غير متاحة" : "Event data is missing");
+        paymentData.walletNumber = walletNumber;
       }
 
       // Send payment request
-      let response;
-      try {
-        response = await axios.post(
-          `${apiUrl}/eventy/events/pay`,
-          paymentData,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json"
-            }
-          }
-        );
-      } catch (err) {
-        // Log server error details for debugging
-        console.error("Payment request failed:", err?.response?.status, err?.response?.data || err.message);
-        const serverMsg = err?.response?.data?.message || err?.response?.data?.error || err.message;
-        setError(serverMsg || (i18n.language === "ar" ? "حدث خطأ في عملية الدفع" : "Payment process failed"));
-        setProcessing(false);
-        return;
-      }
+      const response = await axios.post(
+        `${apiUrl}/eventy/events/pay`,
+        paymentData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
 
       console.log("Payment response:", response.data);
 
-      // Handle response based on payment method
+      const redirectTarget =
+        response.data?.redirect_url || response.data?.iframe_url;
+
       if (paymentMethod === "card") {
-        // For card payment, redirect to Paymob iframe
-        if (response.data?.redirect_url) {
-          window.location.href = response.data.redirect_url;
+        if (redirectTarget) {
+          window.location.href = redirectTarget;
+        } else if (response.data?.success) {
+          setSuccess(true);
         } else {
-          setError(i18n.language === "ar" 
-            ? "حدث خطأ في إنشاء رابط الدفع" 
-            : "Error generating payment link");
+          setError(
+            i18n.language === "ar"
+              ? "حدث خطأ في إنشاء رابط الدفع"
+              : "Error generating payment link"
+          );
         }
       } else if (paymentMethod === "wallet") {
-        // For wallet payment, show success message
         if (response.data?.success) {
           setSuccess(true);
-          // Store booking info for confirmation
-          localStorage.setItem('lastBooking', JSON.stringify({
-            eventId: eventData._id,
-            ticketTier: ticketTier.tierName,
-            amount: ticketTier.price,
-            date: new Date().toISOString(),
-            transactionId: response.data.transactionId || Date.now().toString()
-          }));
+          localStorage.setItem(
+            "lastBooking",
+            JSON.stringify({
+              eventId: eventData._id,
+              ticketTier: ticketTier.tierName,
+              amount: ticketTier.price,
+              date: new Date().toISOString(),
+              transactionId:
+                response.data.transactionId || Date.now().toString(),
+            })
+          );
         } else {
-          setError(response.data?.message || 
-            (i18n.language === "ar" 
-              ? "حدث خطأ في عملية الدفع" 
-              : "Payment process failed"));
+          setError(
+            response.data?.message ||
+              (i18n.language === "ar"
+                ? "حدث خطأ في عملية الدفع"
+                : "Payment process failed")
+          );
         }
       }
     } catch (err) {
-      // Print detailed error info from backend
       console.error("Payment error details:", err.response?.data || err);
-  
       setError(
-        err.response?.data?.message || 
-        err.message || 
-        (i18n.language === "ar" 
-          ? "حدث خطأ في عملية الدفع" 
-          : "Payment process failed")
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          err.message ||
+          (i18n.language === "ar"
+            ? "حدث خطأ في عملية الدفع"
+            : "Payment process failed")
       );
     } finally {
       setProcessing(false);
@@ -725,166 +749,204 @@ export default function BookingPage() {
               {activeStep === 2 && (
                 <Box>
                   <Typography variant="h5" fontWeight={700} gutterBottom>
-                    {i18n.language === "ar" ? "طريقة الدفع" : "Payment Method"}
+                    {ticketTier?.price === 0
+                      ? (i18n.language === "ar" ? "تأكيد الحجز المجاني" : "Free Booking Confirmation")
+                      : (i18n.language === "ar" ? "طريقة الدفع" : "Payment Method")}
                   </Typography>
                   <Typography variant="body1" color="text.secondary" paragraph>
-                    {i18n.language === "ar" 
-                      ? "اختر طريقة الدفع المناسبة لك" 
-                      : "Choose your preferred payment method"}
+                    {ticketTier?.price === 0
+                      ? (i18n.language === "ar"
+                          ? "هذه التذكرة مجانية بالكامل. اضغط على الزر أدناه لتأكيد حجزك واستلام تذكرتك فوراً."
+                          : "This ticket is completely free. Click below to confirm your booking and receive your ticket.")
+                      : (i18n.language === "ar" 
+                          ? "اختر طريقة الدفع المناسبة لك" 
+                          : "Choose your preferred payment method")}
                   </Typography>
 
-                  <Box sx={{ mt: 4 }}>
-                    <FormControl component="fieldset" sx={{ width: "100%" }}>
-                      <RadioGroup
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                      >
-                        {/* Credit Card Option */}
-                        <Paper
-                          sx={{
-                            p: 3,
-                            mb: 3,
-                            borderRadius: 2,
-                            border: `2px solid ${
-                              paymentMethod === "card" ? primaryColor : theme.palette.divider
-                            }`,
-                            backgroundColor: paymentMethod === "card" 
-                              ? alpha(primaryColor, 0.05) 
-                              : "transparent",
-                            cursor: "pointer",
-                            "&:hover": {
-                              borderColor: paymentMethod === "card" ? primaryColor : alpha(primaryColor, 0.5),
-                            },
-                          }}
-                          onClick={() => setPaymentMethod("card")}
-                        >
-                          <FormControlLabel
-                            value="card"
-                            control={<Radio color="primary" />}
-                            label={
-                              <Box sx={{ display: "flex", alignItems: "center", width: "100%" }}>
-                                <CreditCardIcon sx={{ mr: 2, fontSize: 30, color: primaryColor }} />
-                                <Box sx={{ flex: 1 }}>
-                                  <Typography variant="h6" fontWeight={600}>
-                                    {i18n.language === "ar" ? "البطاقة الإئتمانية" : "Credit/Debit Card"}
-                                  </Typography>
-                                  <Typography variant="body2" color="text.secondary">
-                                    {i18n.language === "ar" 
-                                      ? "ادفع باستخدام بطاقة فيزا، ماستركارد، أو أمريكان إكسبريس" 
-                                      : "Pay using Visa, Mastercard, or American Express"}
-                                  </Typography>
-                                </Box>
-                              </Box>
-                            }
-                            sx={{ width: "100%", m: 0 }}
-                          />
-                        </Paper>
-
-                        {/* Wallet Option */}
-                        <Paper
-                          sx={{
-                            p: 3,
-                            borderRadius: 2,
-                            border: `2px solid ${
-                              paymentMethod === "wallet" ? "#4CAF50" : theme.palette.divider
-                            }`,
-                            backgroundColor: paymentMethod === "wallet" 
-                              ? alpha("#4CAF50", 0.05) 
-                              : "transparent",
-                            cursor: "pointer",
-                            "&:hover": {
-                              borderColor: paymentMethod === "wallet" ? "#4CAF50" : alpha("#4CAF50", 0.5),
-                            },
-                          }}
-                          onClick={() => setPaymentMethod("wallet")}
-                        >
-                          <FormControlLabel
-                            value="wallet"
-                            control={<Radio color="success" />}
-                            label={
-                              <Box sx={{ display: "flex", alignItems: "center", width: "100%" }}>
-                                <AccountBalanceWalletIcon sx={{ mr: 2, fontSize: 30, color: "#4CAF50" }} />
-                                <Box sx={{ flex: 1 }}>
-                                  <Typography variant="h6" fontWeight={600}>
-                                    {i18n.language === "ar" ? "المحفظة الإلكترونية" : "E-Wallet"}
-                                  </Typography>
-                                  <Typography variant="body2" color="text.secondary">
-                                    {i18n.language === "ar" 
-                                      ? "ادفع باستخدام محفظتك الإلكترونية (فودافون كاش، أورانج كاش، إلخ)" 
-                                      : "Pay using your e-wallet (Vodafone Cash, Orange Cash, etc.)"}
-                                  </Typography>
-                                </Box>
-                              </Box>
-                            }
-                            sx={{ width: "100%", m: 0 }}
-                          />
-                        </Paper>
-                      </RadioGroup>
-                    </FormControl>
-
-                    {/* Wallet Number Input */}
-                    {paymentMethod === "wallet" && (
-                      <Box sx={{ mt: 4 }}>
-                        <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-                          {i18n.language === "ar" ? "رقم المحفظة" : "Wallet Number"}
-                        </Typography>
-                        <TextField
-                          fullWidth
-                          placeholder={i18n.language === "ar" ? "01XXXXXXXXX" : "01XXXXXXXXX"}
-                          value={walletNumber}
-                          onChange={handleWalletNumberChange}
-                          InputProps={{
-                            startAdornment: (
-                              <PhoneIcon sx={{ mr: 1, color: "text.secondary" }} />
-                            ),
-                          }}
-                          helperText={i18n.language === "ar" 
-                            ? "أدخل رقم الهاتف المرتبط بمحفظتك الإلكترونية (11 رقم)" 
-                            : "Enter the phone number associated with your e-wallet (11 digits)"}
-                        />
-                      </Box>
-                    )}
-
-                    {/* Security Info */}
-                    <Alert 
-                      severity="info" 
-                      sx={{ mt: 4 }}
-                      icon={<ShieldIcon />}
+                  {ticketTier?.price === 0 ? (
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        p: 3,
+                        my: 3,
+                        borderRadius: 3,
+                        border: `1px solid ${alpha(theme.palette.success.main, 0.3)}`,
+                        bgcolor: alpha(theme.palette.success.main, 0.08),
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 2,
+                      }}
                     >
-                      <Typography variant="body2">
-                        {i18n.language === "ar" 
-                          ? "جميع عمليات الدفع مشفرة وآمنة. لا نقوم بتخزين معلومات بطاقتك الإئتمانية." 
-                          : "All payments are encrypted and secure. We do not store your credit card information."}
-                      </Typography>
-                    </Alert>
+                      <CheckCircleIcon sx={{ fontSize: 40, color: "success.main" }} />
+                      <Box>
+                        <Typography variant="h6" fontWeight={700} color="success.main">
+                          {i18n.language === "ar" ? "لا يتطلب دفع مالي" : "No Payment Required"}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {i18n.language === "ar"
+                            ? "سيتم تسجيل بياناتك وتأكيد التذكرة فوراً مع رمز QR للدخول."
+                            : "Your details will be registered and your ticket with entry QR code will be generated immediately."}
+                        </Typography>
+                      </Box>
+                    </Paper>
+                  ) : (
+                    <Box sx={{ mt: 4 }}>
+                      <FormControl component="fieldset" sx={{ width: "100%" }}>
+                        <RadioGroup
+                          value={paymentMethod}
+                          onChange={(e) => setPaymentMethod(e.target.value)}
+                        >
+                          {/* Credit Card Option */}
+                          <Paper
+                            sx={{
+                              p: 3,
+                              mb: 3,
+                              borderRadius: 2,
+                              border: `2px solid ${
+                                paymentMethod === "card" ? primaryColor : theme.palette.divider
+                              }`,
+                              backgroundColor: paymentMethod === "card" 
+                                ? alpha(primaryColor, 0.05) 
+                                : "transparent",
+                              cursor: "pointer",
+                              "&:hover": {
+                                borderColor: paymentMethod === "card" ? primaryColor : alpha(primaryColor, 0.5),
+                              },
+                            }}
+                            onClick={() => setPaymentMethod("card")}
+                          >
+                            <FormControlLabel
+                              value="card"
+                              control={<Radio color="primary" />}
+                              label={
+                                <Box sx={{ display: "flex", alignItems: "center", width: "100%" }}>
+                                  <CreditCardIcon sx={{ mr: 2, fontSize: 30, color: primaryColor }} />
+                                  <Box sx={{ flex: 1 }}>
+                                    <Typography variant="h6" fontWeight={600}>
+                                      {i18n.language === "ar" ? "البطاقة الإئتمانية" : "Credit/Debit Card"}
+                                    </Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                      {i18n.language === "ar" 
+                                        ? "ادفع باستخدام بطاقة فيزا، ماستركارد، أو أمريكان إكسبريس" 
+                                        : "Pay using Visa, Mastercard, or American Express"}
+                                    </Typography>
+                                  </Box>
+                                </Box>
+                              }
+                              sx={{ width: "100%", m: 0 }}
+                            />
+                          </Paper>
 
-                    <Box sx={{ mt: 4, display: "flex", justifyContent: "space-between" }}>
-                      <Button onClick={handleBack} sx={{ px: 4 }}>
-                        {i18n.language === "ar" ? "السابق" : "Back"}
-                      </Button>
-                      <Button
-                        variant="contained"
-                        onClick={handlePayment}
-                        disabled={processing}
-                        startIcon={processing ? <CircularProgress size={20} /> : <PaymentIcon />}
-                        sx={{
-                          px: 4,
-                          py: 1.5,
-                          background: paymentMethod === "wallet"
-                            ? `linear-gradient(135deg, #4CAF50, #2E7D32)`
-                            : `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})`,
-                          "&:disabled": {
-                            background: theme.palette.grey[400],
-                          },
-                        }}
+                          {/* Wallet Option */}
+                          <Paper
+                            sx={{
+                              p: 3,
+                              borderRadius: 2,
+                              border: `2px solid ${
+                                paymentMethod === "wallet" ? "#4CAF50" : theme.palette.divider
+                              }`,
+                              backgroundColor: paymentMethod === "wallet" 
+                                ? alpha("#4CAF50", 0.05) 
+                                : "transparent",
+                              cursor: "pointer",
+                              "&:hover": {
+                                borderColor: paymentMethod === "wallet" ? "#4CAF50" : alpha("#4CAF50", 0.5),
+                              },
+                            }}
+                            onClick={() => setPaymentMethod("wallet")}
+                          >
+                            <FormControlLabel
+                              value="wallet"
+                              control={<Radio color="success" />}
+                              label={
+                                <Box sx={{ display: "flex", alignItems: "center", width: "100%" }}>
+                                  <AccountBalanceWalletIcon sx={{ mr: 2, fontSize: 30, color: "#4CAF50" }} />
+                                  <Box sx={{ flex: 1 }}>
+                                    <Typography variant="h6" fontWeight={600}>
+                                      {i18n.language === "ar" ? "المحفظة الإلكترونية" : "E-Wallet"}
+                                    </Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                      {i18n.language === "ar" 
+                                        ? "ادفع باستخدام محفظتك الإلكترونية (فودافون كاش، أورانج كاش، إلخ)" 
+                                        : "Pay using your e-wallet (Vodafone Cash, Orange Cash, etc.)"}
+                                    </Typography>
+                                  </Box>
+                                </Box>
+                              }
+                              sx={{ width: "100%", m: 0 }}
+                            />
+                          </Paper>
+                        </RadioGroup>
+                      </FormControl>
+
+                      {/* Wallet Number Input */}
+                      {paymentMethod === "wallet" && (
+                        <Box sx={{ mt: 4 }}>
+                          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                            {i18n.language === "ar" ? "رقم المحفظة" : "Wallet Number"}
+                          </Typography>
+                          <TextField
+                            fullWidth
+                            placeholder={i18n.language === "ar" ? "01XXXXXXXXX" : "01XXXXXXXXX"}
+                            value={walletNumber}
+                            onChange={handleWalletNumberChange}
+                            InputProps={{
+                              startAdornment: (
+                                <PhoneIcon sx={{ mr: 1, color: "text.secondary" }} />
+                              ),
+                            }}
+                            helperText={i18n.language === "ar" 
+                              ? "أدخل رقم الهاتف المرتبط بمحفظتك الإلكترونية (11 رقم)" 
+                              : "Enter the phone number associated with your e-wallet (11 digits)"}
+                          />
+                        </Box>
+                      )}
+
+                      {/* Security Info */}
+                      <Alert 
+                        severity="info" 
+                        sx={{ mt: 4 }}
+                        icon={<ShieldIcon />}
                       >
-                        {processing 
-                          ? (i18n.language === "ar" ? "جاري المعالجة..." : "Processing...")
-                          : (paymentMethod === "wallet"
-                            ? (i18n.language === "ar" ? "ادفع الآن" : "Pay Now")
-                            : (i18n.language === "ar" ? "تابع للدفع" : "Continue to Payment"))}
-                      </Button>
+                        <Typography variant="body2">
+                          {i18n.language === "ar" 
+                            ? "جميع عمليات الدفع مشفرة وآمنة. لا نقوم بتخزين معلومات بطاقتك الإئتمانية." 
+                            : "All payments are encrypted and secure. We do not store your credit card information."}
+                        </Typography>
+                      </Alert>
                     </Box>
+                  )}
+
+                  <Box sx={{ mt: 4, display: "flex", justifyContent: "space-between" }}>
+                    <Button onClick={handleBack} sx={{ px: 4 }}>
+                      {i18n.language === "ar" ? "السابق" : "Back"}
+                    </Button>
+                    <Button
+                      variant="contained"
+                      onClick={handlePayment}
+                      disabled={processing}
+                      startIcon={processing ? <CircularProgress size={20} /> : <PaymentIcon />}
+                      sx={{
+                        px: 4,
+                        py: 1.5,
+                        background: ticketTier?.price === 0
+                          ? `linear-gradient(135deg, #4CAF50, #2E7D32)`
+                          : paymentMethod === "wallet"
+                          ? `linear-gradient(135deg, #4CAF50, #2E7D32)`
+                          : `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})`,
+                        "&:disabled": {
+                          background: theme.palette.grey[400],
+                        },
+                      }}
+                    >
+                      {processing 
+                        ? (i18n.language === "ar" ? "جاري المعالجة..." : "Processing...")
+                        : ticketTier?.price === 0
+                        ? (i18n.language === "ar" ? "تأكيد الحجز المجاني" : "Confirm Free Booking")
+                        : (paymentMethod === "wallet"
+                          ? (i18n.language === "ar" ? "ادفع الآن" : "Pay Now")
+                          : (i18n.language === "ar" ? "تابع للدفع" : "Continue to Payment"))}
+                    </Button>
                   </Box>
                 </Box>
               )}
