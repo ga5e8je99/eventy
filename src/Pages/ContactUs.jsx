@@ -355,6 +355,7 @@ export default function ContactUs() {
                 <Box
                   sx={{
                     height: "400px",
+                    backgroundColor: theme.palette.action.hover,
                     borderRadius: theme.shape.borderRadius,
                     overflow: "hidden",
                     boxShadow: theme.shadows[10],

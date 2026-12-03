@@ -500,13 +500,13 @@ export default function Home() {
               sx={{
                 position: "absolute",
                 top: "50%",
-                right: i18n.language === "ar" ? "unset" : 20,
-                left: i18n.language === "ar" ? 20 : "unset",
+                right: i18n.language === "ar" ? "unset" : { xs: 6, md: 20 },
+                left: i18n.language === "ar" ? { xs: 6, md: 20 } : "unset",
                 transform: "translateY(-50%)",
                 background: "rgba(255,255,255,0.2)",
                 color: "#fff",
-                width: 55,
-                height: 55,
+                width: { xs: 36, md: 55 },
+                height: { xs: 36, md: 55 },
                 borderRadius: "50%",
                 backdropFilter: "blur(5px)",
                 zIndex: 10,
@@ -515,7 +515,7 @@ export default function Home() {
                 },
               }}
             >
-              <ArrowForwardIcon sx={{ fontSize: 30 }} />
+              <ArrowForwardIcon sx={{ fontSize: { xs: 20, md: 30 } }} />
             </IconButton>
 
             {/* زر السهم السابق */}
@@ -524,13 +524,13 @@ export default function Home() {
               sx={{
                 position: "absolute",
                 top: "50%",
-                left: i18n.language === "ar" ? "unset" : 20,
-                right: i18n.language === "ar" ? 20 : "unset",
+                left: i18n.language === "ar" ? "unset" : { xs: 6, md: 20 },
+                right: i18n.language === "ar" ? { xs: 6, md: 20 } : "unset",
                 transform: "translateY(-50%)",
                 background: "rgba(255,255,255,0.2)",
                 color: "#fff",
-                width: 55,
-                height: 55,
+                width: { xs: 36, md: 55 },
+                height: { xs: 36, md: 55 },
                 borderRadius: "50%",
                 backdropFilter: "blur(5px)",
                 zIndex: 10,
@@ -539,7 +539,7 @@ export default function Home() {
                 },
               }}
             >
-              <ArrowBackIcon sx={{ fontSize: 30 }} />
+              <ArrowBackIcon sx={{ fontSize: { xs: 20, md: 30 } }} />
             </IconButton>
           </Box>
           <Box
@@ -709,13 +709,13 @@ export default function Home() {
               sx={{
                 position: "absolute",
                 top: "50%",
-                right: i18n.language === "ar" ? "unset" : 20,
-                left: i18n.language === "ar" ? 20 : "unset",
+                right: i18n.language === "ar" ? "unset" : { xs: 6, md: 20 },
+                left: i18n.language === "ar" ? { xs: 6, md: 20 } : "unset",
                 transform: "translateY(-50%)",
                 background: "rgba(67, 67, 67, 0.61)",
                 color: "#fff",
-                width: 55,
-                height: 55,
+                width: { xs: 36, md: 55 },
+                height: { xs: 36, md: 55 },
                 borderRadius: "50%",
                 backdropFilter: "blur(5px)",
                 zIndex: 10,
@@ -725,7 +725,7 @@ export default function Home() {
               }}
               className="btn-next"
             >
-              <ArrowForwardIcon sx={{ fontSize: 30 }} />
+              <ArrowForwardIcon sx={{ fontSize: { xs: 20, md: 30 } }} />
             </IconButton>
 
             {/* زر السهم السابق */}
@@ -734,13 +734,13 @@ export default function Home() {
               sx={{
                 position: "absolute",
                 top: "50%",
-                left: i18n.language === "ar" ? "unset" : 20,
-                right: i18n.language === "ar" ? 20 : "unset",
+                left: i18n.language === "ar" ? "unset" : { xs: 6, md: 20 },
+                right: i18n.language === "ar" ? { xs: 6, md: 20 } : "unset",
                 transform: "translateY(-50%)",
                 background: "rgba(67, 67, 67, 0.61)",
                 color: "#fff",
-                width: 55,
-                height: 55,
+                width: { xs: 36, md: 55 },
+                height: { xs: 36, md: 55 },
                 borderRadius: "50%",
                 backdropFilter: "blur(5px)",
                 zIndex: 10,
@@ -750,7 +750,7 @@ export default function Home() {
               }}
               className="btn-prev"
             >
-              <ArrowBackIcon sx={{ fontSize: 30 }} />
+              <ArrowBackIcon sx={{ fontSize: { xs: 20, md: 30 } }} />
             </IconButton>
           </Box>
         </Box>
@@ -984,13 +984,13 @@ export default function Home() {
               sx={{
                 position: "absolute",
                 top: "50%",
-                right: i18n.language === "ar" ? "unset" : 20,
-                left: i18n.language === "ar" ? 20 : "unset",
+                right: i18n.language === "ar" ? "unset" : { xs: 6, md: 20 },
+                left: i18n.language === "ar" ? { xs: 6, md: 20 } : "unset",
                 transform: "translateY(-50%)",
                 background: "rgba(67, 67, 67, 0.61)",
                 color: "#fff",
-                width: 55,
-                height: 55,
+                width: { xs: 36, md: 55 },
+                height: { xs: 36, md: 55 },
                 borderRadius: "50%",
                 backdropFilter: "blur(5px)",
                 zIndex: 10,
@@ -1000,7 +1000,7 @@ export default function Home() {
               }}
               className="btn-next-top"
             >
-              <ArrowForwardIcon sx={{ fontSize: 30 }} />
+              <ArrowForwardIcon sx={{ fontSize: { xs: 20, md: 30 } }} />
             </IconButton>
 
             {/* زر السهم السابق */}
@@ -1009,13 +1009,13 @@ export default function Home() {
               sx={{
                 position: "absolute",
                 top: "50%",
-                left: i18n.language === "ar" ? "unset" : 20,
-                right: i18n.language === "ar" ? 20 : "unset",
+                left: i18n.language === "ar" ? "unset" : { xs: 6, md: 20 },
+                right: i18n.language === "ar" ? { xs: 6, md: 20 } : "unset",
                 transform: "translateY(-50%)",
                 background: "rgba(67, 67, 67, 0.61)",
                 color: "#fff",
-                width: 55,
-                height: 55,
+                width: { xs: 36, md: 55 },
+                height: { xs: 36, md: 55 },
                 borderRadius: "50%",
                 backdropFilter: "blur(5px)",
                 zIndex: 10,
@@ -1025,7 +1025,7 @@ export default function Home() {
               }}
               className="btn-prev-top"
             >
-              <ArrowBackIcon sx={{ fontSize: 30 }} />
+              <ArrowBackIcon sx={{ fontSize: { xs: 20, md: 30 } }} />
             </IconButton>
           </Box>
         </Box>

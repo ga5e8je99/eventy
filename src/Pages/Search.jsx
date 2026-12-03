@@ -119,7 +119,7 @@ export default function Search() {
       }}
     >
       <img
-        src={event.coverImage || Image}
+        src={event.coverImage || Image?.src || Image}
         alt={event.name}
         style={{
           width: 100,
@@ -224,7 +224,7 @@ export default function Search() {
               ? theme.palette.primary.main.replace(/ff$/, "cc")
               : theme.palette.primary.light.replace(/ff$/, "cc")
           }
-        ), url(${Image})`,
+        ), url(${Image?.src || Image})`,
 
           height: "100vh",
           minHeight: "400px",
@@ -428,7 +428,7 @@ export default function Search() {
               ) : (
                 <ItemsCard
                   key={event._id || index}
-                  image={event.coverImage || Image}
+                  image={event.coverImage || Image?.src || Image}
                   title={event.name}
                   description={event.description}
                   price={
