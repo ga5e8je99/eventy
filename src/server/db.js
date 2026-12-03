@@ -273,20 +273,10 @@ async function getMongoURI() {
     return cached.memoryServer.getUri();
   }
 
-  // 4. In development, try default Atlas URI or fall back to In-Memory MongoDB
-  const defaultAtlasURI =
-    "mongodb+srv://ga138989_db_user:56aFFzaV2gn7ZWkq@cluster0.gkbq9vu.mongodb.net/eventy?retryWrites=true&w=majority";
-
-  try {
-    const testConn = await mongoose
-      .createConnection(defaultAtlasURI, {
-        serverSelectionTimeoutMS: 2000,
-      })
-      .asPromise();
-    await testConn.close();
-    return defaultAtlasURI;
-  } catch (err) {
-    console.warn("⚠️ Remote MongoDB Atlas is unreachable or paused.");
+  // 4. In development with no MONGODB_URI set, fall back to In-Memory MongoDB
+  //    (set MONGODB_URI in .env.local to use a real database).
+  {
+    console.warn("⚠️ MONGODB_URI is not set.");
     console.log("🚀 Starting In-Memory MongoDB for local development...");
     try {
       const { MongoMemoryServer } = require("mongodb-memory-server");
@@ -296,7 +286,7 @@ async function getMongoURI() {
       return uri;
     } catch (memErr) {
       console.error("Could not start In-Memory MongoDB:", memErr);
-      throw err;
+      throw memErr;
     }
   }
 }

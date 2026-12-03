@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const nodemailer = require("nodemailer");
 const Event = require("../Models/events");
+const { getJwtSecret } = require("../jwtSecret");
 
 // ===== SMTP setup =====
 const transporter = nodemailer.createTransport({
@@ -114,7 +115,7 @@ exports.verifyAccount = async (req, res) => {
 
     const token = jwt.sign(
       { id: user._id, name: user.name },
-      process.env.SECRET_KEY || "mysecretkey123",
+      getJwtSecret(),
       {
         expiresIn: "7d",
       }
@@ -221,7 +222,7 @@ exports.login = async (req, res) => {
 
     const token = jwt.sign(
       { id: user._id, name: user.name },
-      process.env.SECRET_KEY || "mysecretkey123",
+      getJwtSecret(),
       {
         expiresIn: "7d",
       }
@@ -562,7 +563,7 @@ exports.checkToken = (req, res) => {
 
     if (!token) return res.status(400).json({ error: "Token not provided" });
 
-    const JWT_SECRET = "mysecretkey123"; // keep consistent with auth middleware
+    const JWT_SECRET = getJwtSecret();
 
     // First verify the token signature (ignore expiration for decoding exp)
     let decoded;

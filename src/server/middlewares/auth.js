@@ -1,8 +1,7 @@
 // middleware/authMiddleware.js
 const jwt = require("jsonwebtoken");
 
-// 🔑 استخدم نفس secret في كل مكان (login, middleware, verify)
-const JWT_SECRET = "mysecretkey123"; // ممكن تحطه في .env لاحقًا
+const { getJwtSecret } = require("../jwtSecret");
 
 // ===== Middleware للتحقق من JWT =====
 const authMiddleware = (req, res, next) => {
@@ -19,7 +18,7 @@ const authMiddleware = (req, res, next) => {
     }
 
     // التحقق من صحة التوكن وفك التشفير
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret());
 
     // حفظ بيانات المستخدم في req.user للاستخدام في الـ controllers
     req.user = { id: decoded.id ,name:decoded.name};
