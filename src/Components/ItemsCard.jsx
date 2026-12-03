@@ -79,6 +79,7 @@ export default function ItemsCard({
             height: "100%",
             objectFit: "cover",
             filter: "brightness(.82)",
+            backgroundColor: "action.hover",
             
           }}
         />
