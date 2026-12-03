@@ -306,7 +306,7 @@ export default function Login() {
       }}
     >
       <Container maxWidth="lg">
-        <Grid container sx={{ minHeight: "85vh", position: "relative" }}>
+        <Grid container sx={{ minHeight: { xs: "auto", md: "min(85vh, 680px)" }, position: "relative" }}>
           {/* Form Side */}
           <Grid
             item
@@ -717,6 +717,13 @@ export default function Login() {
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
+                  p: 4,
+                  borderRadius: 3,
+                  backdropFilter: "blur(6px)",
+                  backgroundColor:
+                    theme.palette.mode === "dark"
+                      ? "rgba(18,18,18,0.72)"
+                      : "rgba(255,255,255,0.85)",
                 }}
               >
                 <Box mb={2}>
